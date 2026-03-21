@@ -1,0 +1,27 @@
+version: '3.8'
+services:
+  cms_post:
+    build: .
+    restart: always
+    ports:
+      - "3001:3000"
+    environment:
+      DATABASE_URL: "postgresql://postgres:1234@db:5432/cms_post?schema=public"
+      AUTH_TRUST_HOST: "true"
+      AUTH_URL: "http://localhost:3001"
+      AUTH_SECRET: "KHZFcM0Fqu3FQycxqtSpF1n6QANne8rl17eo1n22ii8="
+    depends_on:
+      - db
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "1234"
+      POSTGRES_DB: cms_post
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+
+volumes:
+  db_data:

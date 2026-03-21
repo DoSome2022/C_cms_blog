@@ -1,0 +1,137 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+
+model User {
+  id    String @id @default(cuid())
+  email String @unique
+  name  String?
+  password String
+  accounts      Account[]
+  sessions      Session[]
+  posts         Post[]
+  MRPost        MRPost[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Account {
+  id                 String  @id @default(cuid())
+  userId             String
+  customerId         String?
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String?  @db.Text
+  access_token       String?  @db.Text
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?  @db.Text
+  session_state      String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  customerId   String?
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+}
+
+
+model Post {
+  id        String   @id @default(cuid())
+  Caseid    String?   @unique
+  title     String
+  content   String?
+  roomtype  String?  //房型
+  Construction_period Int?  //工期
+  Budget    Int?  //预算
+  Size      Int?  //尺數
+  titleImgUrl    String?
+  imgUrls    String[]
+  YoutubeUrl String[]
+  authorId  String?
+  author    User?     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+//維修保養
+model MRPost {
+  id        String   @id @default(cuid())
+  Caseid    String?   @unique
+  title     String
+  content   String?
+  roomtype  String?  //房型
+  Construction_period Int?  //工期
+  Budget    Int?  //预算
+  Size      Int?  //尺數
+  titleImgUrl    String?
+  imgUrls    String[]
+  YoutubeUrl String[]
+  authorId  String?
+  author    User?     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+
+model RoomType {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+
+// navbar
+model Banner {
+  id        String   @id @default(cuid())
+  title     String?
+  imgUrl    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// 服務內容
+model ServiceContent {
+  id        String   @id @default(cuid())
+  title     String?
+  content   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+}
+
+// 關於我們
+model AboutUs {
+  id        String   @id @default(cuid())
+  title     String?
+  content   String?
+  address    String?
+  phone     String?
+  email     String?
+  imgUrl    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
