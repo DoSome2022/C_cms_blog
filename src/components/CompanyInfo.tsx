@@ -6,7 +6,7 @@ import { trpc } from "../../trpc/client";
 
 const CompanyInfo = () => {
     // 使用 tRPC 獲取資料
-    const { data: info, isLoading } = trpc.aboutUs.getAll.useQuery();
+    const { data: info, isLoading } = trpc.aboutUs.get.useQuery();
 
     if (isLoading) {
         return <div className="p-10 text-center text-gray-500">載入公司資訊中...</div>;

@@ -1,6 +1,7 @@
 
 import { api, HydrateClient } from "../../../../../trpc/server";
-import { PostForm } from "../_components/post-form"; // 請確認路徑
+import PostForm from "../_components/post-form";
+
 
 // 1. 定義 Props 類型，params 必須是 Promise
 interface PageProps {

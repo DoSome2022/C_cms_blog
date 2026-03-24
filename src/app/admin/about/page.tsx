@@ -1,4 +1,5 @@
-import { AboutUsForm } from "./_components/about-form";
+import AboutUsForm from "./_components/about-form";
+
 
 export default function AboutUsPage() {
   return (

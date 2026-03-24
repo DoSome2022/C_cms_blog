@@ -1,15 +1,12 @@
-import { ServiceForm } from "../_components/service-form";
+import ServiceForm from "../_components/service-form";
 
-interface EditServicePageProps {
-  params: {
-    id: string;
-  };
-}
 
-export default function EditServicePage({ params }: EditServicePageProps) {
+
+
+export default function EditServicePage() {
   return (
     <div className="p-8">
-      <ServiceForm serviceId={params.id} />
+      <ServiceForm  />
     </div>
   );
 }

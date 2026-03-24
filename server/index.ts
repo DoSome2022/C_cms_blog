@@ -1,4 +1,5 @@
 import { aboutUsRouter } from "./routers/aboutus";
+import { authRouter } from "./routers/auth";
 import { bannerRouter } from "./routers/banner";
 import { MRpostRouter } from "./routers/mrpost";
 import { postRouter } from "./routers/post";
@@ -15,6 +16,7 @@ export const appRouter = router({
     aboutUs: aboutUsRouter,
     banner: bannerRouter,
     serviceContent: serviceContentRouter,
+    Auth: authRouter,
 });
 
 

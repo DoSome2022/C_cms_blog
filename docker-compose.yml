@@ -8,10 +8,32 @@ services:
     environment:
       DATABASE_URL: "postgresql://postgres:1234@db:5432/cms_post?schema=public"
       AUTH_TRUST_HOST: "true"
-      AUTH_URL: "http://localhost:3001"
+      # AUTH_URL: "http://localhost:3001"
+      AUTH_URL: "http://blog.test"
+      
       AUTH_SECRET: "KHZFcM0Fqu3FQycxqtSpF1n6QANne8rl17eo1n22ii8="
     depends_on:
       - db
+
+  app:
+    image: 'jc21/nginx-proxy-manager:latest'
+    restart: always
+    ports:
+      - "80:80"
+      - "81:81"
+      - "443:443"
+    environment:
+      # 加入這兩行，強制以 Root 權限運行，解決權限寫入與警告問題
+      PUID: 0
+      PGID: 0
+      # 關閉 IPv6 可以減少一些不必要的網路錯誤 (非必要，但推薦)
+      DISABLE_IPV6: 'true' 
+    volumes:
+      - ./data:/data
+      - ./letsencrypt:/etc/letsencrypt
+    depends_on:
+      - cms_post # 建議加上這個，確保後端服務先起來 (非強制，但好習慣)
+
   db:
     image: postgres:15
     environment:

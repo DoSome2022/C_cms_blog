@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation"; // 1. 引入 useRouter
 import { 
     LayoutDashboard, 
     Images, 
@@ -10,8 +10,13 @@ import {
     Info, 
     Grid, 
     Newspaper,
-    Settings
+    LogOut 
 } from 'lucide-react';
+import { trpc } from "../../../../../trpc/client";
+
+
+// 2. 引入 tRPC hook
+
 
 const menuItems = [
     { title: "控制台首頁", path: "/admin", icon: LayoutDashboard },
@@ -25,14 +30,36 @@ const menuItems = [
 
 export default function AdminSidebar() {
     const pathname = usePathname();
+    const router = useRouter();
+
+    // 3. 定義 mutation
+    const logoutMutation = trpc.Auth.logout.useMutation({
+        onSuccess: () => {
+            // 4. API 成功回傳後，由前端進行跳轉
+            // router.push 會進行 Client-side navigation (較快)
+            // router.refresh() 確保 Server Component 的 cache 被清空
+            router.push("/");
+            router.refresh(); 
+        },
+        onError: (error) => {
+            console.error("登出失敗:", error);
+            // 萬一失敗，通常還是強制跳轉比較保險
+            window.location.href = "/";
+        }
+    });
+
+    const handleLogout = () => {
+        logoutMutation.mutate();
+    };
 
     return (
-        <aside className="w-64 bg-white border-r border-gray-200 min-h-screen hidden md:block">
+        <aside className="w-64 bg-white border-r border-gray-200 min-h-screen hidden md:flex flex-col">
             <div className="p-6">
                 <h2 className="text-2xl font-bold text-[#AB6732]">後台管理</h2>
                 <p className="text-gray-500 text-sm">CMS System</p>
             </div>
-            <nav className="mt-4 px-4 space-y-2">
+            
+            <nav className="mt-4 px-4 space-y-2 flex-1">
                 {menuItems.map((item) => {
                     const isActive = pathname === item.path;
                     return (
@@ -51,6 +78,20 @@ export default function AdminSidebar() {
                     );
                 })}
             </nav>
+
+            {/* 底部登出區塊 */}
+            <div className="p-4 border-t border-gray-100">
+                <button 
+                    onClick={handleLogout}
+                    disabled={logoutMutation.isPending} // 防止重複點擊
+                    className="flex w-full items-center gap-3 px-4 py-3 rounded-lg text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+                >
+                    <LogOut size={20} />
+                    <span className="font-medium">
+                        {logoutMutation.isPending ? "登出中..." : "登出系統"}
+                    </span>
+                </button>
+            </div>
         </aside>
     );
 }

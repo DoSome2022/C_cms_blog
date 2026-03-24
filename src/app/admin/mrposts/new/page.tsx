@@ -1,4 +1,4 @@
-import { MRPostForm } from "../_components/mr_post_form";
+import MRPostForm from "../_components/mr_post_form";
 
 
 export default function NewMRPostPage() {

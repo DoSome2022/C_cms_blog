@@ -1,237 +1,458 @@
 "use client";
 
-import React, { useState } from 'react';
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, SubmitHandler } from "react-hook-form"; // 引入 SubmitHandler
+import { z } from "zod";
+import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { useState, useEffect } from "react";
+import { X, Loader2, Plus, Trash2, Image as ImageIcon } from "lucide-react";
+import Image from "next/image";
+import { useRouter } from "next/navigation";
+import { trpc } from "../../../../../trpc/client";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+// --- 類型定義 ---
 
-import { useRouter } from 'next/navigation';
-import { trpc } from '../../../../../trpc/client';
+interface MRPostFormProps {
+  postId?: string; // 傳入 postId 即為編輯模式
+}
 
-const MRPostForm = () => {
-    const router = useRouter();
-    
-    // 表單狀態
-    const [title, setTitle] = useState('');
-    const [content, setContent] = useState('');
-    const [roomtype, setRoomtype] = useState('');
-    const [constructionPeriod, setConstructionPeriod] = useState<number | ''>('');
-    const [budget, setBudget] = useState<number | ''>('');
-    const [size, setSize] = useState<number | ''>('');
-    
-    // 圖片檔案狀態 (改存 File 物件，而不是 base64)
-    const [titleImageFile, setTitleImageFile] = useState<File | null>(null);
-    const [galleryFiles, setGalleryFiles] = useState<File[]>([]);
-    
-    // YouTube 連結
-    const [youtubeUrls, setYoutubeUrls] = useState<string[]>(['']);
+// --- Zod Schema 定義 ---
+// 修正策略：在 Form 層面保持 string (因為 Input 輸出是 string)，在提交時才轉 number
+// 這樣可以避免 Resolver 報錯說 string 不能賦值給 number
+const formSchema = z.object({
+  title: z.string().min(1, "標題為必填"),
+  content: z.string().optional(),
+  roomtype: z.string().optional(),
+  // 這裡先接收字串或數字，因為 HTML Input type="number" 傳回來其實是字串
+  Construction_period: z.union([z.string(), z.number()]).optional(),
+  Budget: z.union([z.string(), z.number()]).optional(),
+  Size: z.union([z.string(), z.number()]).optional(),
+  titleImgUrl: z.string().optional(),
+  imgUrls: z.array(z.string()).optional(),
+  YoutubeUrl: z.array(z.string()).optional(),
+});
 
-    // UI 狀態
-    const [isSubmitting, setIsSubmitting] = useState(false);
-    const [uploadStatus, setUploadStatus] = useState('');
+// 推導出的型別
+type FormValues = z.infer<typeof formSchema>;
 
-    // tRPC Mutations
-    const createPostMutation = trpc.MRpost.create.useMutation();
-    const getUploadUrlMutation = trpc.MRpost.getUploadUrl.useMutation();
+export default function MRPostForm({ postId }: MRPostFormProps) {
+  const router = useRouter();
+  const isEditMode = !!postId;
+  
+  // 上傳狀態管理
+  const [isUploadingTitleImg, setIsUploadingTitleImg] = useState(false);
+  const [isUploadingGallery, setIsUploadingGallery] = useState(false);
 
-    // 輔助函式：上傳單一檔案到 OSS
-    const uploadFileToOss = async (file: File): Promise<string> => {
-        // 1. 獲取簽名 URL
-        const { uploadUrl, publicUrl } = await getUploadUrlMutation.mutateAsync({
-            filename: file.name,
-            fileType: file.type,
-        });
+    // 獲取房型列表
+  const { data: roomTypes, isLoading: isLoadingRoomTypes } = trpc.roomtype.getAll.useQuery();
+  // --- TRPC Hooks ---
+  const getUploadUrlMutation = trpc.MRpost.getUploadUrl.useMutation();
 
-        // 2. 上傳到阿里雲
-        await fetch(uploadUrl, {
-            method: "PUT",
-            body: file,
-            headers: { "Content-Type": file.type },
-        });
+  const { data: postData, isLoading: isLoadingPost } = trpc.MRpost.getById.useQuery(
+    { id: postId ?? "" },
+    { enabled: isEditMode, refetchOnWindowFocus: false }
+  );
 
-        return publicUrl;
-    };
+  const createPost = trpc.MRpost.create.useMutation({
+    onSuccess: () => {
+      router.push("/admin/mrposts");
+      router.refresh();
+    },
+    onError: (err) => alert(`創建失敗: ${err.message}`),
+  });
 
-    const handleSubmit = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setIsSubmitting(true);
-        setUploadStatus('正在準備上傳...');
+  const updatePost = trpc.MRpost.update.useMutation({
+    onSuccess: () => {
+      router.push("/admin/mrposts");
+      router.refresh();
+    },
+    onError: (err) => alert(`更新失敗: ${err.message}`),
+  });
 
-        try {
-            // 1. 上傳標題圖片 (如果有)
-            let titleImgUrl = '';
-            if (titleImageFile) {
-                setUploadStatus('正在上傳標題圖片...');
-                titleImgUrl = await uploadFileToOss(titleImageFile);
-            }
+  // --- Form 初始化 ---
+  const form = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      title: "",
+      content: "",
+      roomtype: "",
+      Construction_period: "", // 初始為空字串，避免顯示 0
+      Budget: "",
+      Size: "",
+      titleImgUrl: "",
+      imgUrls: [],
+      YoutubeUrl: [],
+    },
+  });
 
-            // 2. 上傳多張相簿圖片 (如果有)
-            const imgUrls: string[] = [];
-            if (galleryFiles.length > 0) {
-                setUploadStatus(`正在上傳相簿圖片 (共 ${galleryFiles.length} 張)...`);
-                // 使用 Promise.all 平行上傳，速度較快
-                const uploadPromises = galleryFiles.map(file => uploadFileToOss(file));
-                const urls = await Promise.all(uploadPromises);
-                imgUrls.push(...urls);
-            }
+  // --- 載入資料回填 ---
+  useEffect(() => {
+    if (postData) {
+      form.reset({
+        title: postData.title,
+        content: postData.content || "",
+        roomtype: postData.roomtype || "",
+        Construction_period: postData.Construction_period || "", // 轉為兼容型別
+        Budget: postData.Budget || "",
+        Size: postData.Size || "",
+        titleImgUrl: postData.titleImgUrl || "",
+        imgUrls: postData.imgUrls || [],
+        YoutubeUrl: postData.YoutubeUrl || [],
+      });
+    }
+  }, [postData, form]);
 
-            // 3. 寫入資料庫
-            setUploadStatus('正在儲存文章...');
-            await createPostMutation.mutateAsync({
-                title,
-                content,
-                roomtype,
-                Construction_period: constructionPeriod ? Number(constructionPeriod) : undefined,
-                Budget: budget ? Number(budget) : undefined,
-                Size: size ? Number(size) : undefined,
-                titleImgUrl: titleImgUrl || undefined,
-                imgUrls: imgUrls,
-                YoutubeUrl: youtubeUrls.filter(url => url.trim() !== ''),
-            });
+  // --- 上傳邏輯封裝 ---
+  const handleUpload = async (file: File): Promise<string | null> => {
+    try {
+      const { uploadUrl, publicUrl } = await getUploadUrlMutation.mutateAsync({
+        filename: file.name,
+        fileType: file.type,
+      });
 
-            alert('文章新增成功！');
-            router.push('/admin/mrpost'); // 假設導向列表頁
-            router.refresh();
+      await fetch(uploadUrl, {
+        method: "PUT",
+        body: file,
+        headers: { "Content-Type": file.type },
+      });
 
-        } catch (error) {
-            console.error(error);
-            alert('發生錯誤，請稍後再試');
-        } finally {
-            setIsSubmitting(false);
-            setUploadStatus('');
-        }
-    };
+      return publicUrl;
+    } catch (error) {
+      console.error("Upload failed:", error);
+      alert("圖片上傳失敗");
+      return null;
+    }
+  };
 
-    // 處理標題圖片選擇
-    const handleTitleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files && e.target.files[0]) {
-            setTitleImageFile(e.target.files[0]);
-        }
-    };
+  const onTitleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
 
-    // 處理多張圖片選擇
-    const handleGalleryImagesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files) {
-            // 將 FileList 轉為 Array 並附加到現有陣列 (或覆蓋，看需求)
-            const newFiles = Array.from(e.target.files);
-            setGalleryFiles(prev => [...prev, ...newFiles]);
-        }
-    };
+    setIsUploadingTitleImg(true);
+    const url = await handleUpload(file);
+    if (url) {
+      form.setValue("titleImgUrl", url, { shouldDirty: true });
+    }
+    setIsUploadingTitleImg(false);
+  };
 
-    // 移除待上傳的相簿圖片
-    const removeGalleryFile = (index: number) => {
-        setGalleryFiles(prev => prev.filter((_, i) => i !== index));
-    };
+  const onGalleryImagesChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
 
-    // 處理 YouTube URL 變更
-    const handleYoutubeUrlChange = (index: number, value: string) => {
-        const newUrls = [...youtubeUrls];
-        newUrls[index] = value;
-        setYoutubeUrls(newUrls);
-    };
+    setIsUploadingGallery(true);
+    const currentUrls = form.getValues("imgUrls") || [];
+    const newUrls: string[] = [];
 
-    const addYoutubeField = () => setYoutubeUrls([...youtubeUrls, '']);
-    const removeYoutubeField = (index: number) => {
-        setYoutubeUrls(youtubeUrls.filter((_, i) => i !== index));
-    };
-
-    return (
-        <form onSubmit={handleSubmit} className="max-w-4xl mx-auto p-6 space-y-6 bg-white rounded-lg shadow">
-            <h2 className="text-2xl font-bold mb-6">新增 MR Post</h2>
-
-            {/* 基本資料 */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div>
-                    <label className="block text-sm font-medium mb-1">標題</label>
-                    <input required type="text" value={title} onChange={e => setTitle(e.target.value)} className="w-full p-2 border rounded" />
-                </div>
-                <div>
-                    <label className="block text-sm font-medium mb-1">房型 (Room Type)</label>
-                    <input type="text" value={roomtype} onChange={e => setRoomtype(e.target.value)} className="w-full p-2 border rounded" />
-                </div>
-                <div>
-                    <label className="block text-sm font-medium mb-1">工期 (天)</label>
-                    <input type="number" value={constructionPeriod} onChange={e => setConstructionPeriod(Number(e.target.value))} className="w-full p-2 border rounded" />
-                </div>
-                <div>
-                    <label className="block text-sm font-medium mb-1">預算 (HKD)</label>
-                    <input type="number" value={budget} onChange={e => setBudget(Number(e.target.value))} className="w-full p-2 border rounded" />
-                </div>
-                <div>
-                    <label className="block text-sm font-medium mb-1">實用面積 (呎)</label>
-                    <input type="number" value={size} onChange={e => setSize(Number(e.target.value))} className="w-full p-2 border rounded" />
-                </div>
-            </div>
-
-            <div>
-                <label className="block text-sm font-medium mb-1">內容描述</label>
-                <textarea required rows={5} value={content} onChange={e => setContent(e.target.value)} className="w-full p-2 border rounded" />
-            </div>
-
-            {/* 標題圖片上傳區 */}
-            <div className="border p-4 rounded bg-gray-50">
-                <label className="block text-sm font-medium mb-2">標題圖片 (封面圖)</label>
-                <input 
-                    type="file" 
-                    accept="image/*" 
-                    onChange={handleTitleImageChange} 
-                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                />
-                {titleImageFile && (
-                    <p className="mt-2 text-sm text-green-600">已選擇: {titleImageFile.name}</p>
-                )}
-            </div>
-
-            {/* 相簿多圖上傳區 */}
-            <div className="border p-4 rounded bg-gray-50">
-                <label className="block text-sm font-medium mb-2">相簿圖片 (可多選)</label>
-                <input 
-                    type="file" 
-                    accept="image/*" 
-                    multiple 
-                    onChange={handleGalleryImagesChange} 
-                    className="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
-                />
-                {/* 預覽已選檔案列表 */}
-                {galleryFiles.length > 0 && (
-                    <ul className="mt-3 space-y-1">
-                        {galleryFiles.map((file, idx) => (
-                            <li key={idx} className="flex items-center justify-between text-sm bg-white p-2 rounded border">
-                                <span>{file.name} ({(file.size / 1024).toFixed(0)} KB)</span>
-                                <button type="button" onClick={() => removeGalleryFile(idx)} className="text-red-500 hover:text-red-700">移除</button>
-                            </li>
-                        ))}
-                    </ul>
-                )}
-            </div>
-
-            {/* YouTube 連結 */}
-            <div>
-                <label className="block text-sm font-medium mb-2">YouTube 連結</label>
-                {youtubeUrls.map((url, index) => (
-                    <div key={index} className="flex gap-2 mb-2">
-                        <input 
-                            type="text" 
-                            value={url} 
-                            onChange={e => handleYoutubeUrlChange(index, e.target.value)} 
-                            placeholder="https://youtube.com/..." 
-                            className="flex-1 p-2 border rounded"
-                        />
-                        <button type="button" onClick={() => removeYoutubeField(index)} className="px-3 py-2 bg-red-100 text-red-600 rounded">刪除</button>
-                    </div>
-                ))}
-                <button type="button" onClick={addYoutubeField} className="text-sm text-blue-600 hover:underline">+ 新增連結</button>
-            </div>
-
-            {/* 送出按鈕 */}
-            <div className="pt-4">
-                <button 
-                    type="submit" 
-                    disabled={isSubmitting} 
-                    className={`w-full py-3 px-4 rounded font-bold text-white transition-colors ${isSubmitting ? 'bg-gray-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'}`}
-                >
-                    {isSubmitting ? uploadStatus || '處理中...' : '發佈文章'}
-                </button>
-            </div>
-        </form>
+    await Promise.all(
+      Array.from(files).map(async (file) => {
+        const url = await handleUpload(file);
+        if (url) newUrls.push(url);
+      })
     );
-};
 
-export default MRPostForm;
+    form.setValue("imgUrls", [...currentUrls, ...newUrls], { shouldDirty: true });
+    setIsUploadingGallery(false);
+  };
+
+  // --- 提交處理 (重點修正處) ---
+  const onSubmit: SubmitHandler<FormValues> = (values) => {
+    // 這裡手動將字串轉回數字，發送給後端
+    const payload = {
+      ...values,
+      Construction_period: Number(values.Construction_period) || 0,
+      Budget: Number(values.Budget) || 0,
+      Size: Number(values.Size) || 0,
+      content: values.content || "",
+      imgUrls: values.imgUrls || [],
+      YoutubeUrl: values.YoutubeUrl || [],
+    };
+
+    if (isEditMode && postId) {
+      updatePost.mutate({ id: postId, ...payload });
+    } else {
+      createPost.mutate(payload);
+    }
+  };
+
+  // Helper Functions
+  const addYoutubeUrl = () => {
+    const current = form.getValues("YoutubeUrl") || [];
+    form.setValue("YoutubeUrl", [...current, ""]);
+  };
+
+  const removeYoutubeUrl = (index: number) => {
+    const current = form.getValues("YoutubeUrl") || [];
+    form.setValue("YoutubeUrl", current.filter((_, i) => i !== index));
+  };
+
+  const updateYoutubeUrl = (index: number, value: string) => {
+    const current = form.getValues("YoutubeUrl") || [];
+    current[index] = value;
+    form.setValue("YoutubeUrl", [...current]);
+  };
+
+
+  if (isEditMode && isLoadingPost) {
+    return <div className="flex justify-center p-10"><Loader2 className="animate-spin h-8 w-8" /></div>;
+  }
+
+  return (
+    <div className="max-w-4xl mx-auto p-6 bg-white rounded-lg shadow-sm border">
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold">{isEditMode ? "編輯文章" : "新增文章"}</h1>
+      </div>
+
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <FormField
+              control={form.control}
+              name="title"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>標題 <span className="text-red-500">*</span></FormLabel>
+                  <FormControl>
+                    <Input placeholder="輸入文章標題" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="roomtype"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>房型 (Room Type)</FormLabel>
+                  <Select 
+                    onValueChange={field.onChange} 
+                    defaultValue={field.value} 
+                    value={field.value} // 確保受控組件同步
+                  >
+                    <FormControl>
+                      <SelectTrigger disabled={isLoadingRoomTypes}>
+                        <SelectValue placeholder={isLoadingRoomTypes ? "載入中..." : "請選擇房型"} />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {roomTypes?.map((type) => (
+                        <SelectItem key={type.id} value={type.name}>
+                          {type.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <FormField
+              control={form.control}
+              name="Construction_period"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>工期 (天)</FormLabel>
+                  <FormControl>
+                    {/* 使用 type="number" 但透過 {...field} 綁定，React 會視為 string */}
+                    <Input type="number" placeholder="0" {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="Budget"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>預算 ($)</FormLabel>
+                  <FormControl>
+                    <Input type="number" placeholder="0" {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="Size"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>尺數 (Sq. ft)</FormLabel>
+                  <FormControl>
+                    <Input type="number" placeholder="0" {...field} value={field.value ?? ""} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
+
+          {/* Title Image */}
+          <div className="space-y-2">
+            <FormLabel>封面圖片</FormLabel>
+            <div className="border-2 border-dashed rounded-lg p-4 flex flex-col items-center justify-center space-y-2 bg-gray-50">
+              {form.watch("titleImgUrl") ? (
+                <div className="relative w-full max-w-sm aspect-video rounded-md overflow-hidden border">
+                  <Image 
+                    src={form.watch("titleImgUrl")!} 
+                    alt="Title" 
+                    fill 
+                    className="object-cover" 
+                  />
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="icon"
+                    className="absolute top-2 right-2 h-8 w-8"
+                    onClick={() => form.setValue("titleImgUrl", "")}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                <div className="text-center">
+                  <ImageIcon className="mx-auto h-12 w-12 text-gray-400" />
+                  <div className="mt-2 flex text-sm text-gray-600">
+                    <label className="relative cursor-pointer rounded-md font-medium text-primary hover:text-primary/90 focus-within:outline-none">
+                      <span>上傳圖片</span>
+                      <Input 
+                        type="file" 
+                        accept="image/*" 
+                        className="sr-only" 
+                        onChange={onTitleImageChange} 
+                        disabled={isUploadingTitleImg}
+                      />
+                    </label>
+                  </div>
+                </div>
+              )}
+              {isUploadingTitleImg && <div className="text-sm text-blue-500 flex items-center"><Loader2 className="animate-spin h-4 w-4 mr-2"/> 上傳中...</div>}
+            </div>
+          </div>
+
+          {/* Gallery Images */}
+          <div className="space-y-2">
+            <FormLabel>相簿圖片</FormLabel>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-2">
+              {form.watch("imgUrls")?.map((url, index) => (
+                <div key={index} className="relative aspect-square rounded-md overflow-hidden border group">
+                  <Image src={url} alt={`Gallery ${index}`} fill className="object-cover" />
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="icon"
+                    className="absolute top-1 right-1 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
+                    onClick={() => {
+                      const current = form.getValues("imgUrls") || [];
+                      form.setValue("imgUrls", current.filter((_, i) => i !== index));
+                    }}
+                  >
+                    <X className="h-3 w-3" />
+                  </Button>
+                </div>
+              ))}
+              
+              <label className="border-2 border-dashed rounded-md aspect-square flex flex-col items-center justify-center cursor-pointer hover:bg-gray-50 transition-colors">
+                {isUploadingGallery ? (
+                  <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+                ) : (
+                  <>
+                    <Plus className="h-8 w-8 text-gray-400" />
+                    <span className="text-xs text-gray-500 mt-1">加圖</span>
+                  </>
+                )}
+                <Input 
+                  type="file" 
+                  accept="image/*" 
+                  multiple 
+                  className="sr-only" 
+                  onChange={onGalleryImagesChange}
+                  disabled={isUploadingGallery}
+                />
+              </label>
+            </div>
+          </div>
+
+          {/* YouTube Links */}
+          <div className="space-y-3">
+             <div className="flex items-center justify-between">
+                <FormLabel>YouTube 影片連結</FormLabel>
+                <Button type="button" variant="outline" size="sm" onClick={addYoutubeUrl}>
+                  <Plus className="h-4 w-4 mr-1" /> 新增連結
+                </Button>
+             </div>
+             
+             {form.watch("YoutubeUrl")?.map((url, index) => (
+                <div key={index} className="flex gap-2">
+                  <Input 
+                    placeholder="https://www.youtube.com/watch?v=..."
+                    value={url}
+                    onChange={(e) => updateYoutubeUrl(index, e.target.value)}
+                  />
+                  <Button 
+                    type="button" 
+                    variant="ghost" 
+                    size="icon"
+                    onClick={() => removeYoutubeUrl(index)}
+                  >
+                    <Trash2 className="h-4 w-4 text-red-500" />
+                  </Button>
+                </div>
+             ))}
+             {(!form.watch("YoutubeUrl") || form.watch("YoutubeUrl")?.length === 0) && (
+                <p className="text-sm text-gray-500 italic">暫無影片連結</p>
+             )}
+          </div>
+
+          <FormField
+            control={form.control}
+            name="content"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>內容介紹</FormLabel>
+                <FormControl>
+                  <Textarea placeholder="輸入詳細介紹..." className="min-h-[150px]" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <div className="flex justify-end gap-4 pt-4">
+            <Button type="button" variant="outline" onClick={() => router.back()}>
+              取消
+            </Button>
+            <Button type="submit" disabled={createPost.isPending || updatePost.isPending || isUploadingTitleImg || isUploadingGallery}>
+              {(createPost.isPending || updatePost.isPending) && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isEditMode ? "更新文章" : "發佈文章"}
+            </Button>
+          </div>
+
+        </form>
+      </Form>
+    </div>
+  );
+}

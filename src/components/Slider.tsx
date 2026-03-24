@@ -8,7 +8,7 @@ import { trpc } from '../../trpc/client';
 const defaultBanner = "/image/image/banner-2.jpg"; 
 const Slider = () => {
     // 從後端獲取 Banner 資料
-    const { data: banners, isLoading } = trpc.banner.getBanners.useQuery();
+    const { data: banner, isLoading } = trpc.banner.get.useQuery();
 
     const [currentIndex, setCurrentIndex] = useState(0);
 
@@ -20,10 +20,8 @@ const Slider = () => {
     // 整合圖片數據：如果有資料庫圖片就用，否則用預設圖
     // 假設 Banner 模型有一個 imageUrl 欄位
     // 過濾掉 null 或空字串，並斷言它是 string
-    const validBanners = banners?.filter(b => b.imgUrl) || [];
-    
-    const images = validBanners.length > 0 
-        ? validBanners.map(b => b.imgUrl as string) 
+    const images = (banner && banner.imgUrl) 
+        ? [banner.imgUrl] 
         : [defaultBanner];
 
     const nextImage = () => {

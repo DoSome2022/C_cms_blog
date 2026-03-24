@@ -1,150 +1,298 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
-import { toast } from "sonner"; // 1. 直接從 sonner 引入 toast
+import * as z from "zod";
 
-import { aboutUsSchema, type AboutUsFormValues } from "@/lib/validations/about-us";
+import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { toast } from "sonner"; 
+import { Loader2, UploadCloud } from "lucide-react";
+import Image from "next/image";
 import { trpc } from "../../../../../trpc/client";
 
+// Schema 定義
+const formSchema = z.object({
+  id: z.string().optional(),
+  title: z.string().optional(),
+  content: z.string().optional(),
+  address: z.string().optional(),
+  phone: z.string().optional(),
+  email: z.string().optional(),
+  imgUrl: z.string().optional(),
+});
 
-export function AboutUsForm() {
-  const router = useRouter();
+export default function AboutUsForm() {
+  
   const utils = trpc.useUtils();
   
-  const { data: existingData, isLoading } = trpc.aboutUs.getAll.useQuery();
-  const isEditMode = !!existingData;
+  // 上傳狀態
+  const [isUploading, setIsUploading] = useState(false);
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
 
-  const form = useForm<AboutUsFormValues>({
-    resolver: zodResolver(aboutUsSchema),
+  // 1. 查詢資料
+  const { data: aboutUsData, isLoading: isQueryLoading } = trpc.aboutUs.get.useQuery();
+
+  // 2. 獲取上傳連結 Mutation
+  const getUploadUrlMutation = trpc.aboutUs.getUploadUrl.useMutation();
+
+  // 3. 儲存資料 Mutation (Save)
+  const saveMutation = trpc.aboutUs.save.useMutation({
+    onSuccess: () => {
+      // 🔥 改用 Sonner 語法
+      toast.success("儲存成功", {
+        description: "關於我們資料已更新",
+      });
+      utils.aboutUs.get.invalidate();
+    },
+    onError: (error) => {
+      // 🔥 改用 Sonner 語法
+      toast.error("儲存失敗", {
+        description: error.message,
+      });
+    },
+  });
+
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
     defaultValues: {
       title: "",
       content: "",
       address: "",
       phone: "",
       email: "",
-      imageUrl: "",
+      imgUrl: "",
     },
   });
 
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = form;
-
+  // 填充表單
   useEffect(() => {
-    if (existingData) {
-      reset({
-        title: existingData.title ?? "",
-        content: existingData.content ?? "",
-        address: existingData.address ?? "",
-        phone: existingData.phone ?? "",
-        email: existingData.email ?? "",
-        imageUrl: existingData.imgUrl ?? "",
+    if (aboutUsData) {
+      form.reset({
+        id: aboutUsData.id,
+        title: aboutUsData.title || "",
+        content: aboutUsData.content || "",
+        address: aboutUsData.address || "",
+        phone: aboutUsData.phone || "",
+        email: aboutUsData.email || "",
+        imgUrl: aboutUsData.imgUrl || "",
       });
+      if (aboutUsData.imgUrl) {
+        setPreviewImage(aboutUsData.imgUrl);
+      }
     }
-  }, [existingData, reset]);
+  }, [aboutUsData, form]);
 
-  // 2. 修改 Mutation 的 onSuccess 和 onError
-  const createMutation = trpc.aboutUs.create.useMutation({
-    onSuccess: () => {
-      utils.aboutUs.getAll.invalidate();
-      toast.success("關於我們建立成功！"); // 使用 toast
-      router.refresh();
-    },
-    onError: (err) => {
-      toast.error(`建立失敗: ${err.message}`); // 使用 toast
-    },
-  });
+  // 處理圖片上傳
+  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
 
-  const updateMutation = trpc.aboutUs.update.useMutation({
-    onSuccess: () => {
-      utils.aboutUs.getAll.invalidate();
-      toast.success("關於我們更新成功！"); // 使用 toast
-      router.refresh();
-    },
-    onError: (err) => {
-      toast.error(`更新失敗: ${err.message}`); // 使用 toast
-    },
-  });
+    setPreviewImage(URL.createObjectURL(file));
+    setIsUploading(true);
 
-  const onSubmit = (data: AboutUsFormValues) => {
-    // 加入一個正在處理的 toast (選擇性)
-    const promise = isEditMode && existingData?.id
-      ? updateMutation.mutateAsync({ id: existingData.id, ...data })
-      : createMutation.mutateAsync(data);
-      
-    // 如果你想用 promise toast 的寫法也可以，或者維持上面的 onSuccess
+    try {
+        // ... 獲取 URL 邏輯 ...
+        const { uploadUrl, publicUrl } = await getUploadUrlMutation.mutateAsync({
+            filename: file.name,
+            fileType: file.type,
+        });
+
+        // ... 上傳邏輯 ...
+        await fetch(uploadUrl, {
+            method: "PUT",
+            body: file,
+            headers: { "Content-Type": file.type },
+        });
+
+        form.setValue("imgUrl", publicUrl);
+        
+        // 🔥 改用 Sonner
+        toast.success("圖片上傳成功", {
+            description: "請記得按儲存按鈕",
+        });
+
+    } catch (error) {
+        console.error(error);
+        // 🔥 改用 Sonner
+        toast.error("圖片上傳失敗");
+    } finally {
+        setIsUploading(false);
+    }
   };
 
-  if (isLoading) return <div className="p-8">載入資料中...</div>;
+  function onSubmit(values: z.infer<typeof formSchema>) {
+    saveMutation.mutate(values);
+  }
+
+  if (isQueryLoading) {
+    return <div>Loading...</div>;
+  }
 
   return (
-    <div className="max-w-4xl mx-auto bg-white p-8 rounded-lg shadow border my-8">
-      <div className="border-b pb-4 mb-6">
-        <h2 className="text-2xl font-bold">
-          {isEditMode ? "編輯關於我們" : "設定關於我們"}
-        </h2>
-        <p className="text-gray-500 mt-1">
-          管理網站的「關於我們」頁面資訊。
-        </p>
-      </div>
-      
-      {/* 使用 handleSubmit(onSubmit) */}
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-        
-        {/* ... (其餘表單內容保持不變) ... */}
-        
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 p-1">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="space-y-6">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">標題</label>
-              <input {...register("title")} className="w-full border border-gray-300 p-2 rounded" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">地址</label>
-              <input {...register("address")} className="w-full border border-gray-300 p-2 rounded" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">電話</label>
-              <input {...register("phone")} className="w-full border border-gray-300 p-2 rounded" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
-              <input {...register("email")} className="w-full border border-gray-300 p-2 rounded" />
-              {errors.email && <p className="text-red-500 text-sm">{errors.email.message}</p>}
-            </div>
+          <div className="space-y-4">
+            {/* Title */}
+            <FormField
+              control={form.control}
+              name="title"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>標題</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Enter title" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            {/* Content */}
+            <FormField
+                control={form.control}
+                name="content"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>內容</FormLabel>
+                    <FormControl>
+                      <Textarea placeholder="Enter content" className="h-32" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              {/* Address */}
+               <FormField
+                  control={form.control}
+                  name="address"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>地址</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter address" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <div className="grid grid-cols-2 gap-4">
+                  {/* Phone */}
+                  <FormField
+                    control={form.control}
+                    name="phone"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>電話</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Phone number" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  {/* Email */}
+                  <FormField
+                    control={form.control}
+                    name="email"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>電子郵件</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Email address" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
           </div>
 
-          <div className="space-y-6">
-             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">圖片 URL</label>
-              <input {...register("imageUrl")} className="w-full border border-gray-300 p-2 rounded" />
-               {errors.imageUrl && <p className="text-red-500 text-sm">{errors.imageUrl.message}</p>}
-            </div>
-            <div className="border border-dashed p-4 h-48 flex items-center justify-center bg-gray-50 rounded">
-               {form.watch("imageUrl") ? (
-                 // eslint-disable-next-line @next/next/no-img-element
-                 <img src={form.watch("imageUrl") || ""} alt="Preview" className="max-h-full object-contain" onError={(e) => (e.currentTarget.style.display = 'none')}/>
-               ) : <span className="text-gray-400">預覽</span>}
+          {/* 右側：圖片上傳 */}
+          <div className="space-y-4">
+            <FormLabel>關於圖片</FormLabel>
+            
+            {/* 隱藏的 Input 存網址 */}
+            <FormField
+              control={form.control}
+              name="imgUrl"
+              render={({ field }) => (
+                <FormItem className="hidden">
+                  <FormControl>
+                    <Input {...field} />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+
+            <div className="flex flex-col items-center justify-center border-2 border-dashed border-gray-300 rounded-lg p-6 hover:bg-gray-50 transition-colors">
+                {previewImage ? (
+                    <div className="relative w-full aspect-video mb-4">
+                        <Image 
+                            src={previewImage} 
+                            alt="Preview" 
+                            fill 
+                            className="object-cover rounded-md"
+                        />
+                    </div>
+                ) : (
+                    <div className="text-center mb-4 text-gray-500">
+                        <UploadCloud className="w-10 h-10 mx-auto mb-2 opacity-50" />
+                        <p>尚未選擇圖片</p>
+                    </div>
+                )}
+                
+                <div className="relative">
+                    <Button 
+                        type="button" 
+                        variant="outline" 
+                        disabled={isUploading}
+                    >
+                        {isUploading ? (
+                            <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Uploading...</>
+                        ) : (
+                            "Choose Image"
+                        )}
+                    </Button>
+                    <input 
+                        type="file" 
+                        accept="image/*"
+                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                        onChange={handleImageChange}
+                        disabled={isUploading}
+                    />
+                </div>
             </div>
           </div>
         </div>
 
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">內容</label>
-          <textarea {...register("content")} rows={6} className="w-full border border-gray-300 p-2 rounded" />
-        </div>
-
-        <div className="pt-6 border-t flex justify-end">
-          <button
-            type="submit"
-            disabled={createMutation.isPending || updateMutation.isPending || isSubmitting}
-            className="px-6 py-2 text-white bg-black rounded hover:bg-gray-800 disabled:opacity-50"
-          >
-            {createMutation.isPending || updateMutation.isPending ? "儲存中..." : "儲存設定"}
-          </button>
-        </div>
+        {/* 提交按鈕：這裡修復了 isLoading 錯誤，改用 isPending */}
+        <Button 
+            type="submit" 
+            disabled={saveMutation.isPending || isUploading} 
+            className="w-full md:w-auto"
+        >
+          {saveMutation.isPending ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Saving...
+            </>
+          ) : (
+            "Save Changes"
+          )}
+        </Button>
       </form>
-    </div>
+    </Form>
   );
 }

@@ -1,53 +1,89 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { toast } from "sonner"; 
 
-import { useRouter } from "next/navigation";
+import { Loader2, Save, UploadCloud } from "lucide-react";
+// import Image from "next/image";
 import { trpc } from "../../../../../trpc/client";
 
-export default function BannerForm() {
-  const router = useRouter();
-  
-  // 表單狀態
-  const [title, setTitle] = useState("");
-  const [file, setFile] = useState<File | null>(null);
-  
-  // UI 狀態
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
+// 1. 新增 Props 定義
 
-  // tRPC Hooks
-  const createBannerMutation = trpc.banner.createBanner.useMutation();
+
+
+const formSchema = z.object({
+  title: z.string().optional(),
+  imgUrl: z.string().min(1, "請上傳圖片"),
+});
+
+type FormValues = z.infer<typeof formSchema>;
+
+export default function BannerForm() {
+  const utils = trpc.useUtils();
+  const [isUploading, setIsUploading] = useState(false);
+
+  // 1. 獲取資料
+  const { data: banner, isLoading } = trpc.banner.get.useQuery( );
+
+  // 2. 定義 Mutations
+  const saveMutation = trpc.banner.save.useMutation({
+    onSuccess: () => {
+      toast.success("Banner 更新成功");
+      utils.banner.get.invalidate();
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
   const getUploadUrlMutation = trpc.banner.getUploadUrl.useMutation();
 
-  // 處理檔案選擇
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setFile(e.target.files[0]);
-    }
-  };
+  // 3. 初始化 Form
+  const form = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      title: "",
+      imgUrl: "",
+    },
+  });
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title || !file) {
-      alert("請輸入標題並選擇圖片");
-      return;
+  // 4. 填入現有資料 (注意這裡的 ?? "" 處理 null)
+  useEffect(() => {
+    if (banner) {
+      form.reset({
+        title: banner.title ?? "",
+        imgUrl: banner.imgUrl ?? "",
+      });
     }
+  }, [banner, form]);
 
-    setIsSubmitting(true);
-    setUploadProgress(10); // 開始處理
+  // 5. 處理圖片上傳邏輯
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
 
     try {
-      // 1. 從後端獲取阿里雲 OSS 的上傳簽名 URL
+      setIsUploading(true);
+      
+      // A. 取得簽名 URL
       const { uploadUrl, publicUrl } = await getUploadUrlMutation.mutateAsync({
         filename: file.name,
         fileType: file.type,
       });
 
-      setUploadProgress(30); // 獲取簽名成功
-
-      // 2. 直接從瀏覽器上傳檔案到阿里雲 OSS (使用 PUT)
-      await fetch(uploadUrl, {
+      // B. 上傳到阿里雲 OSS
+      const result = await fetch(uploadUrl, {
         method: "PUT",
         body: file,
         headers: {
@@ -55,123 +91,106 @@ export default function BannerForm() {
         },
       });
 
-      setUploadProgress(80); // 上傳 OSS 成功
+      if (!result.ok) throw new Error("Upload failed");
 
-      // 3. 將圖片 URL 和標題存入資料庫
-      await createBannerMutation.mutateAsync({
-        title: title,
-        imgUrl: publicUrl, // 使用剛剛預測的公開 URL
-      });
-
-      setUploadProgress(100);
-      alert("Banner 新增成功！");
-      
-      // 重置表單或跳轉
-      setTitle("");
-      setFile(null);
-      router.refresh(); // 刷新頁面數據
-      // router.push("/banners"); // 或跳轉到列表頁
+      // C. 將公開連結填入表單
+      form.setValue("imgUrl", publicUrl);
+      toast.success("圖片上傳成功");
 
     } catch (error) {
-      console.error("上傳失敗:", error);
-      alert("上傳過程中發生錯誤，請稍後再試。");
+      console.error(error);
+      toast.error("圖片上傳失敗");
     } finally {
-      setIsSubmitting(false);
-      setUploadProgress(0);
+      setIsUploading(false);
     }
   };
 
-  return (
-    <div className="max-w-2xl mx-auto p-6 bg-white shadow-md rounded-lg">
-      <h2 className="text-2xl font-bold mb-6 text-gray-800">新增 Banner</h2>
-      
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* 標題輸入 */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Banner 標題
-          </label>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            className="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition"
-            placeholder="請輸入標題..."
-            required
-            disabled={isSubmitting}
-          />
-        </div>
+  // 6. 提交表單
+  function onSubmit(values: FormValues) {
+    saveMutation.mutate({
+      id: banner?.id, // 如果有舊資料就帶 ID
+      title: values.title ?? "",
+      imgUrl: values.imgUrl,
+    });
+  }
 
-        {/* 圖片上傳 */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            上傳圖片
-          </label>
-          <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md hover:border-blue-500 transition-colors">
-            <div className="space-y-1 text-center">
-              {file ? (
-                <div className="text-sm text-gray-600">
-                  <p className="font-medium text-blue-600">{file.name}</p>
-                  <p className="text-xs text-gray-500">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
-                  <button 
-                    type="button" 
-                    onClick={() => setFile(null)}
-                    className="mt-2 text-red-500 hover:text-red-700 text-xs underline"
-                  >
-                    移除圖片
-                  </button>
+  if (isLoading) return <div>載入中...</div>;
+
+  return (
+    <div className="bg-white border rounded-lg p-6 shadow-sm max-w-2xl">
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          
+          {/* 圖片預覽區塊 */}
+          <div className="space-y-2">
+            <FormLabel>Banner 圖片</FormLabel>
+            <div className="border-2 border-dashed rounded-lg p-4 flex flex-col items-center justify-center min-h-[200px] bg-gray-50 relative overflow-hidden">
+                {form.watch("imgUrl") ? (
+                  <div className="relative w-full h-[300px]">
+                    <img
+                      src={form.watch("imgUrl")}
+                      alt="Preview"
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                ) : (
+                  <div className="text-center text-gray-500">
+                    <UploadCloud className="w-10 h-10 mx-auto mb-2 opacity-50" />
+                    <p>尚未上傳圖片</p>
+                  </div>
+                )}
+                
+                {/* 上傳遮罩/按鈕 */}
+                <div className="mt-4">
+                    <Input 
+                        type="file" 
+                        accept="image/*" 
+                        onChange={handleFileChange}
+                        disabled={isUploading}
+                        className="cursor-pointer"
+                    />
+                    {isUploading && <p className="text-xs text-blue-500 mt-1">上傳中...</p>}
                 </div>
+            </div>
+            {/* 隱藏的 input 用來綁定 react-hook-form 的驗證 */}
+            <input type="hidden" {...form.register("imgUrl")} />
+            {form.formState.errors.imgUrl && (
+              <p className="text-sm text-red-500">{form.formState.errors.imgUrl.message}</p>
+            )}
+          </div>
+
+          <FormField
+            control={form.control}
+            name="title"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>標題 (選填)</FormLabel>
+                <FormControl>
+                  <Input placeholder="輸入 Banner 標題..." {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <div className="flex justify-end pt-4">
+            <Button type="submit" disabled={saveMutation.isPending || isUploading}>
+              {saveMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  儲存中...
+                </>
               ) : (
                 <>
-                  <svg className="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48">
-                    <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8m-12 4h.02" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                  <div className="flex text-sm text-gray-600 justify-center">
-                    <label htmlFor="file-upload" className="relative cursor-pointer bg-white rounded-md font-medium text-blue-600 hover:text-blue-500 focus-within:outline-none">
-                      <span>選擇檔案</span>
-                      <input 
-                        id="file-upload" 
-                        name="file-upload" 
-                        type="file" 
-                        className="sr-only" 
-                        accept="image/*"
-                        onChange={handleFileChange}
-                      />
-                    </label>
-                    <p className="pl-1">或拖曳至此</p>
-                  </div>
-                  <p className="text-xs text-gray-500">PNG, JPG, GIF up to 10MB</p>
+                  <Save className="mr-2 h-4 w-4" />
+                  儲存設定
                 </>
               )}
-            </div>
+            </Button>
           </div>
-        </div>
-
-        {/* 進度條 (可選) */}
-        {isSubmitting && (
-          <div className="w-full bg-gray-200 rounded-full h-2.5">
-            <div 
-              className="bg-blue-600 h-2.5 rounded-full transition-all duration-300" 
-              style={{ width: `${uploadProgress}%` }}
-            ></div>
-          </div>
-        )}
-
-        {/* 按鈕 */}
-        <div className="flex justify-end pt-4">
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className={`px-6 py-2 rounded-md text-white font-medium transition-colors ${
-              isSubmitting 
-                ? "bg-gray-400 cursor-not-allowed" 
-                : "bg-blue-600 hover:bg-blue-700 focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
-            }`}
-          >
-            {isSubmitting ? "處理中..." : "新增 Banner"}
-          </button>
-        </div>
-      </form>
+          
+        </form>
+      </Form>
     </div>
   );
 }

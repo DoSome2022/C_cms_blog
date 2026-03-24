@@ -1,0 +1,172 @@
+2026-03-23 12:42:53,972:DEBUG:certbot._internal.main:certbot version: 5.3.1
+2026-03-23 12:42:53,972:DEBUG:certbot._internal.main:Location of certbot entry point: /opt/certbot/bin/certbot
+2026-03-23 12:42:53,972:DEBUG:certbot._internal.main:Arguments: ['--config', '/etc/letsencrypt.ini', '--work-dir', '/tmp/letsencrypt-lib', '--logs-dir', '/data/logs', '--cert-name', 'npm-1', '--agree-tos', '--authenticator', 'webroot', '-m', 'admin@admin.com', '--preferred-challenges', 'http', '--domains', 'blog.test']
+2026-03-23 12:42:53,972:DEBUG:certbot._internal.main:Discovered plugins: PluginsRegistry(PluginEntryPoint#manual,PluginEntryPoint#null,PluginEntryPoint#standalone,PluginEntryPoint#webroot)
+2026-03-23 12:42:53,998:DEBUG:certbot._internal.log:Root logging level set at 30
+2026-03-23 12:42:54,000:DEBUG:certbot._internal.plugins.selection:Requested authenticator webroot and installer None
+2026-03-23 12:42:54,000:DEBUG:certbot._internal.plugins.selection:Single candidate plugin: * webroot
+Description: Saves the necessary validation files to a .well-known/acme-challenge/ directory within the nominated webroot path. A separate HTTP server must be running and serving files from the webroot path. HTTP challenge only (wildcards not supported).
+Interfaces: Authenticator, Plugin
+Entry point: EntryPoint(name='webroot', value='certbot._internal.plugins.webroot:Authenticator', group='certbot.plugins')
+Initialized: <certbot._internal.plugins.webroot.Authenticator object at 0x7f7052c08a50>
+Prep: True
+2026-03-23 12:42:54,000:DEBUG:certbot._internal.plugins.selection:Selected authenticator <certbot._internal.plugins.webroot.Authenticator object at 0x7f7052c08a50> and installer None
+2026-03-23 12:42:54,001:INFO:certbot._internal.plugins.selection:Plugins selected: Authenticator webroot, Installer None
+2026-03-23 12:42:54,041:DEBUG:acme.client:Sending GET request to https://acme-v02.api.letsencrypt.org/directory.
+2026-03-23 12:42:54,043:DEBUG:urllib3.connectionpool:Starting new HTTPS connection (1): acme-v02.api.letsencrypt.org:443
+2026-03-23 12:42:54,849:DEBUG:urllib3.connectionpool:https://acme-v02.api.letsencrypt.org:443 "GET /directory HTTP/1.1" 200 1033
+2026-03-23 12:42:54,850:DEBUG:acme.client:Received response:
+HTTP 200
+Server: nginx
+Date: Mon, 23 Mar 2026 12:42:54 GMT
+Content-Type: application/json
+Content-Length: 1033
+Connection: keep-alive
+Cache-Control: public, max-age=0, no-cache
+X-Frame-Options: DENY
+Strict-Transport-Security: max-age=604800
+
+{
+  "QwSp8Wyqgz8": "https://community.letsencrypt.org/t/adding-random-entries-to-the-directory/33417",
+  "keyChange": "https://acme-v02.api.letsencrypt.org/acme/key-change",
+  "meta": {
+    "caaIdentities": [
+      "letsencrypt.org"
+    ],
+    "profiles": {
+      "classic": "https://letsencrypt.org/docs/profiles#classic",
+      "shortlived": "https://letsencrypt.org/docs/profiles#shortlived",
+      "tlsclient": "https://letsencrypt.org/docs/profiles#tlsclient",
+      "tlsserver": "https://letsencrypt.org/docs/profiles#tlsserver"
+    },
+    "termsOfService": "https://letsencrypt.org/documents/LE-SA-v1.6-August-18-2025.pdf",
+    "website": "https://letsencrypt.org"
+  },
+  "newAccount": "https://acme-v02.api.letsencrypt.org/acme/new-acct",
+  "newNonce": "https://acme-v02.api.letsencrypt.org/acme/new-nonce",
+  "newOrder": "https://acme-v02.api.letsencrypt.org/acme/new-order",
+  "renewalInfo": "https://acme-v02.api.letsencrypt.org/acme/renewal-info",
+  "revokeCert": "https://acme-v02.api.letsencrypt.org/acme/revoke-cert"
+}
+2026-03-23 12:42:54,851:DEBUG:acme.client:Requesting fresh nonce
+2026-03-23 12:42:54,851:DEBUG:acme.client:Sending HEAD request to https://acme-v02.api.letsencrypt.org/acme/new-nonce.
+2026-03-23 12:42:55,360:DEBUG:urllib3.connectionpool:https://acme-v02.api.letsencrypt.org:443 "HEAD /acme/new-nonce HTTP/1.1" 200 0
+2026-03-23 12:42:55,361:DEBUG:acme.client:Received response:
+HTTP 200
+Server: nginx
+Date: Mon, 23 Mar 2026 12:42:55 GMT
+Connection: keep-alive
+Cache-Control: public, max-age=0, no-cache
+Link: <https://acme-v02.api.letsencrypt.org/directory>;rel="index"
+Replay-Nonce: O7NrciM4yRDbXG5KgLscPRUy5VewuxTAlJjlLnH2JtOGlj7tZkw
+X-Frame-Options: DENY
+Strict-Transport-Security: max-age=604800
+
+
+2026-03-23 12:42:55,361:DEBUG:acme.client:Storing nonce: O7NrciM4yRDbXG5KgLscPRUy5VewuxTAlJjlLnH2JtOGlj7tZkw
+2026-03-23 12:42:55,362:DEBUG:acme.client:JWS payload:
+b'{\n  "contact": [\n    "mailto:admin@admin.com"\n  ],\n  "termsOfServiceAgreed": true\n}'
+2026-03-23 12:42:55,377:DEBUG:acme.client:Sending POST request to https://acme-v02.api.letsencrypt.org/acme/new-acct:
+{
+  "protected": "eyJhbGciOiAiUlMyNTYiLCAiandrIjogeyJuIjogInMwV3lWT0JtUzFOaFp2b2tpT0RKRlQ3ckxyUkhyTnRvcVRrVTM4Q1NlZ3FxRFV0ZjZoNmRUMlhJeV9ySm1nMHZnenFUck12RWFkbkNER2pjXy01dEpXWDQteGJUSXNiNWxOdkpzZ1ROUmRPb0xNd0RQN3IwZTVkdWhHOE5jWXA0aDhSMWNOaEFJQl9PVWU4NnRLd2M0Zmo0MEt5bkJTUHZjX2ZRTGJCM3g4MGR5Vlp3NWgyNWVXQldOSGc4cjR2QlBjR01tZ1pDTG52bDM3dW1DOW5yNTRFN3I0MklXYU55b21hUmZvbG9HQTAzYlBfeHAxdnUxUjBxT3RhWTAtZjZNbFdTcHlzWUdCRzlWQ0NZMTd2OTVMdVk2RklCbzZ3amZMcGxqVTdGcG5RcEtnWU5sNkx4Vjlzem1saDh4M3dIcmtBbkpDZnNqUnJ2OFhZdS1HYS1aUSIsICJlIjogIkFRQUIiLCAia3R5IjogIlJTQSJ9LCAibm9uY2UiOiAiTzdOcmNpTTR5UkRiWEc1S2dMc2NQUlV5NVZld3V4VEFsSmpsTG5IMkp0T0dsajd0Wmt3IiwgInVybCI6ICJodHRwczovL2FjbWUtdjAyLmFwaS5sZXRzZW5jcnlwdC5vcmcvYWNtZS9uZXctYWNjdCJ9",
+  "signature": "nVE_bsiDA0jEdrHnIH72BRXW0T4vUSamTnqePUWlANZgA219n9nCO42Af-S87Hs5XOpzD3Kqd_pTT4CAXqt_m_szuQ7GG-91WI9Qwxwzf8hgzCLiqYnb13ZE0N0J0-6SIwYRuD7fBWmqMJDVpVND2xBW-pMjF7sGGUxHJR2mGgVCUYVGak4N_avPv87x0xHuNhHNCo8oTPkZtpypiPbPjFN9o7bWtdF1SxewmKxCo6uA8t91s-QhIkaTKO9uYOo8bDixvD8eNfrv7hfJf1jYMgezaM6wwSIocehxunR2nRtbIUMMlUY4gKeGqFBIC8OlynkbdXmX51oIyRK4v4G2hA",
+  "payload": "ewogICJjb250YWN0IjogWwogICAgIm1haWx0bzphZG1pbkBhZG1pbi5jb20iCiAgXSwKICAidGVybXNPZlNlcnZpY2VBZ3JlZWQiOiB0cnVlCn0"
+}
+2026-03-23 12:42:55,666:DEBUG:urllib3.connectionpool:https://acme-v02.api.letsencrypt.org:443 "POST /acme/new-acct HTTP/1.1" 201 477
+2026-03-23 12:42:55,667:DEBUG:acme.client:Received response:
+HTTP 201
+Server: nginx
+Date: Mon, 23 Mar 2026 12:42:55 GMT
+Content-Type: application/json
+Content-Length: 477
+Connection: keep-alive
+Boulder-Requester: 3171609141
+Cache-Control: public, max-age=0, no-cache
+Link: <https://acme-v02.api.letsencrypt.org/directory>;rel="index", <https://letsencrypt.org/documents/LE-SA-v1.6-August-18-2025.pdf>;rel="terms-of-service"
+Location: https://acme-v02.api.letsencrypt.org/acme/acct/3171609141
+Replay-Nonce: O7NrciM4ayYGGv34czg3Astx4qup_9Un15BwFqL7OdWEGIOvicw
+X-Frame-Options: DENY
+Strict-Transport-Security: max-age=604800
+
+{
+  "key": {
+    "kty": "RSA",
+    "n": "s0WyVOBmS1NhZvokiODJFT7rLrRHrNtoqTkU38CSegqqDUtf6h6dT2XIy_rJmg0vgzqTrMvEadnCDGjc_-5tJWX4-xbTIsb5lNvJsgTNRdOoLMwDP7r0e5duhG8NcYp4h8R1cNhAIB_OUe86tKwc4fj40KynBSPvc_fQLbB3x80dyVZw5h25eWBWNHg8r4vBPcGMmgZCLnvl37umC9nr54E7r42IWaNyomaRfoloGA03bP_xp1vu1R0qOtaY0-f6MlWSpysYGBG9VCCY17v95LuY6FIBo6wjfLpljU7FpnQpKgYNl6LxV9szmlh8x3wHrkAnJCfsjRrv8XYu-Ga-ZQ",
+    "e": "AQAB"
+  },
+  "createdAt": "2026-03-23T12:42:55.514832931Z",
+  "status": "valid"
+}
+2026-03-23 12:42:55,667:DEBUG:acme.client:Storing nonce: O7NrciM4ayYGGv34czg3Astx4qup_9Un15BwFqL7OdWEGIOvicw
+2026-03-23 12:42:55,669:DEBUG:certbot._internal.display.obj:Notifying user: Account registered.
+2026-03-23 12:42:55,670:DEBUG:certbot._internal.main:Picked account: <Account(RegistrationResource(body=Registration(key=JWKRSA(key=<ComparableRSAKey(<cryptography.hazmat.bindings._rust.openssl.rsa.RSAPublicKey object at 0x7f7052dbf230>)>), contact=(), agreement=None, status='valid', terms_of_service_agreed=None, only_return_existing=None, external_account_binding=None), uri='https://acme-v02.api.letsencrypt.org/acme/acct/3171609141', new_authzr_uri=None, terms_of_service='https://letsencrypt.org/documents/LE-SA-v1.6-August-18-2025.pdf'), 10a0b50c6d071c71d49b9695d07bd686, Meta(creation_dt=datetime.datetime(2026, 3, 23, 12, 42, 55, tzinfo=datetime.timezone.utc), creation_host='d73bca9be3cc', register_to_eff=None))>
+2026-03-23 12:42:55,671:DEBUG:certbot._internal.display.obj:Notifying user: Requesting a certificate for blog.test
+2026-03-23 12:42:55,682:DEBUG:acme.client:JWS payload:
+b'{\n  "identifiers": [\n    {\n      "type": "dns",\n      "value": "blog.test"\n    }\n  ]\n}'
+2026-03-23 12:42:55,683:DEBUG:acme.client:Sending POST request to https://acme-v02.api.letsencrypt.org/acme/new-order:
+{
+  "protected": "eyJhbGciOiAiUlMyNTYiLCAia2lkIjogImh0dHBzOi8vYWNtZS12MDIuYXBpLmxldHNlbmNyeXB0Lm9yZy9hY21lL2FjY3QvMzE3MTYwOTE0MSIsICJub25jZSI6ICJPN05yY2lNNGF5WUdHdjM0Y3pnM0FzdHg0cXVwXzlVbjE1QndGcUw3T2RXRUdJT3ZpY3ciLCAidXJsIjogImh0dHBzOi8vYWNtZS12MDIuYXBpLmxldHNlbmNyeXB0Lm9yZy9hY21lL25ldy1vcmRlciJ9",
+  "signature": "E4ok2_tjDy0eaGvbMmi1t4PcIkg06DUGBSTY8Ba_ImD-MaeXgRNEmzt6f93YCmWU-a7xdqbCi43Kq1jrTzF1SbN0vJzdhhNfSzJ0fOxgSXh0Zf5z6ASn2PWaEMgjG895hXzf2pUgOE-DSpnmB4A4o4lF4lr9kJmfu5wL3hBzV4CcTb6inwH7wCgwxr4QPsyx4kdQvWqMjUbw-eXI6o4kRIPjchDa69habOkQtA-ZREpTQF2N0O6Id5N2XG0y5bxjiLEbCUjH4W3PgG7p9cBcaLC7L5a3Fzbo2RNY4f_-nEFhVZLRYTSk2-2e5h-us_iAIN1Y50Rr6E6cx0a9IrYvSg",
+  "payload": "ewogICJpZGVudGlmaWVycyI6IFsKICAgIHsKICAgICAgInR5cGUiOiAiZG5zIiwKICAgICAgInZhbHVlIjogImJsb2cudGVzdCIKICAgIH0KICBdCn0"
+}
+2026-03-23 12:42:55,974:DEBUG:urllib3.connectionpool:https://acme-v02.api.letsencrypt.org:443 "POST /acme/new-order HTTP/1.1" 400 216
+2026-03-23 12:42:55,975:DEBUG:acme.client:Received response:
+HTTP 400
+Server: nginx
+Date: Mon, 23 Mar 2026 12:42:55 GMT
+Content-Type: application/problem+json
+Content-Length: 216
+Connection: keep-alive
+Boulder-Requester: 3171609141
+Cache-Control: public, max-age=0, no-cache
+Link: <https://acme-v02.api.letsencrypt.org/directory>;rel="index"
+Replay-Nonce: YrllWrIAgjGt2TaQkXGjvLUQQNaRFwCzsw3fN59ofaQAfpzgScc
+
+{
+  "type": "urn:ietf:params:acme:error:rejectedIdentifier",
+  "detail": "Invalid identifiers requested :: Cannot issue for \"blog.test\": Domain name does not end with a valid public suffix (TLD)",
+  "status": 400
+}
+2026-03-23 12:42:55,976:DEBUG:certbot._internal.log:Exiting abnormally:
+Traceback (most recent call last):
+  File "/opt/certbot/bin/certbot", line 6, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/opt/certbot/lib/python3.11/site-packages/certbot/main.py", line 18, in main
+    return internal_main.main(cli_args)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/certbot/lib/python3.11/site-packages/certbot/_internal/main.py", line 1886, in main
+    return config.func(config, plugins)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/certbot/lib/python3.11/site-packages/certbot/_internal/main.py", line 1598, in certonly
+    lineage = _get_and_save_cert(le_client, config, sans, certname, lineage)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/certbot/lib/python3.11/site-packages/certbot/_internal/main.py", line 143, in _get_and_save_cert
+    lineage = le_client.obtain_and_enroll_certificate(sans, certname)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/certbot/lib/python3.11/site-packages/certbot/_internal/client.py", line 533, in obtain_and_enroll_certificate
+    cert, chain, key, _ = self.obtain_certificate(sans)
+                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/certbot/lib/python3.11/site-packages/certbot/_internal/client.py", line 434, in obtain_certificate
+    orderr = self._get_order_and_authorizations(csr.data, self.config.allow_subset_of_names)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/certbot/lib/python3.11/site-packages/certbot/_internal/client.py", line 494, in _get_order_and_authorizations
+    orderr = self.acme.new_order(csr_pem, profile=profile)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/certbot/lib/python3.11/site-packages/acme/client.py", line 135, in new_order
+    response = self._post(self.directory['newOrder'], order)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/certbot/lib/python3.11/site-packages/acme/client.py", line 461, in _post
+    return self.net.post(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/certbot/lib/python3.11/site-packages/acme/client.py", line 812, in post
+    return self._post_once(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/certbot/lib/python3.11/site-packages/acme/client.py", line 827, in _post_once
+    response = self._check_response(response, content_type=content_type)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/certbot/lib/python3.11/site-packages/acme/client.py", line 699, in _check_response
+    raise messages.Error.from_json(jobj)
+acme.messages.Error: urn:ietf:params:acme:error:rejectedIdentifier :: The server will not issue certificates for the identifier :: Invalid identifiers requested :: Cannot issue for "blog.test": Domain name does not end with a valid public suffix (TLD)
+2026-03-23 12:42:55,988:ERROR:certbot._internal.log:An unexpected error occurred:
+2026-03-23 12:42:55,989:ERROR:certbot._internal.log:Invalid identifiers requested :: Cannot issue for "blog.test": Domain name does not end with a valid public suffix (TLD)

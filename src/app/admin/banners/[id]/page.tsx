@@ -1,15 +1,11 @@
-import { BannerForm } from "../_components/banner-form";
+import BannerForm from "../_components/banner-form";
 
-interface EditBannerPageProps {
-  params: {
-    id: string;
-  };
-}
 
-export default function EditBannerPage({ params }: EditBannerPageProps) {
+
+export default function EditBannerPage() {
   return (
     <div className="p-8">
-      <BannerForm bannerId={params.id} />
+      <BannerForm  />
     </div>
   );
 }

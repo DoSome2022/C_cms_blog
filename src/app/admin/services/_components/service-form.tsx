@@ -2,136 +2,143 @@
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo } from "react";
+import * as z from "zod";
+import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { toast } from "sonner"; // 使用 Sonner
+
+import { Loader2, Save } from "lucide-react";
+import { useEffect } from "react";
 import { trpc } from "../../../../../trpc/client";
-import { ServiceContentFormValues, serviceContentSchema } from "@/lib/validations/service-content";
 
+// 定義表單驗證規則
+const formSchema = z.object({
+  title: z.string().min(1, "標題是必填的"),
+  content: z.string().min(1, "內容是必填的"),
+});
 
+type FormValues = z.infer<typeof formSchema>;
 
-interface ServiceFormProps {
-  serviceId?: string; // 傳入 ID 代表編輯模式
-}
-
-export function ServiceForm({ serviceId }: ServiceFormProps) {
-  const router = useRouter();
-  const isEditMode = !!serviceId;
+export default function ServiceForm() {
   const utils = trpc.useUtils();
+  
+  // 1. 獲取資料
+  const { data: serviceContent, isLoading } = trpc.serviceContent.get.useQuery();
 
-  // 1. 取得資料 (暫時抓全部再篩選)
-  const { data: allServices, isLoading } = trpc.serviceContent.getAll.useQuery(
-    undefined, 
-    { enabled: isEditMode }
-  );
+  // 2. 定義 Mutation
+  const saveMutation = trpc.serviceContent.save.useMutation({
+    onSuccess: () => {
+      toast.success("儲存成功", {
+        description: "服務內容已更新",
+      });
+      utils.serviceContent.get.invalidate(); // 刷新資料
+    },
+    onError: (error) => {
+      toast.error("儲存失敗", {
+        description: error.message,
+      });
+    },
+  });
 
-  const serviceData = useMemo(() => {
-    return allServices?.find(s => s.id === serviceId);
-  }, [allServices, serviceId]);
-
-  // 2. 初始化表單
-  const form = useForm<ServiceContentFormValues>({
-    resolver: zodResolver(serviceContentSchema),
+  // 3. 初始化 Form
+  const form = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
     defaultValues: {
       title: "",
       content: "",
     },
   });
 
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = form;
-
-  // 3. 資料載入後回填
+  // 4. 當資料載入後，填入表單
   useEffect(() => {
-    if (serviceData) {
-      reset({
-        title: serviceData.title ?? "",
-        content: serviceData.content ?? "",
+    if (serviceContent) {
+      form.reset({
+        title: serviceContent.title ?? "",
+        content: serviceContent.content ?? "",
       });
     }
-  }, [serviceData, reset]);
-
-  // 4. 定義 Mutations
-  const createMutation = trpc.serviceContent.create.useMutation({
-    onSuccess: () => {
-      utils.serviceContent.getAll.invalidate();
-      router.push("/admin/services");
-      router.refresh();
-    },
-    onError: (err) => alert(`建立失敗: ${err.message}`),
-  });
-
-  const updateMutation = trpc.serviceContent.update.useMutation({
-    onSuccess: () => {
-      utils.serviceContent.getAll.invalidate();
-      router.push("/admin/services");
-      router.refresh();
-    },
-    onError: (err) => alert(`更新失敗: ${err.message}`),
-  });
+  }, [serviceContent, form]);
 
   // 5. 提交處理
-  const onSubmit = (data: ServiceContentFormValues) => {
-    if (isEditMode && serviceId) {
-      updateMutation.mutate({
-        id: serviceId,
-        ...data,
-      });
-    } else {
-      createMutation.mutate(data);
-    }
-  };
+  function onSubmit(values: FormValues) {
+    saveMutation.mutate({
+      id: serviceContent?.id, // 如果有舊資料，帶上 ID
+      ...values,
+    });
+  }
 
-  if (isEditMode && isLoading) return <div>載入資料中...</div>;
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-40">
+        <Loader2 className="w-6 h-6 animate-spin text-gray-500" />
+      </div>
+    );
+  }
 
   return (
-    <div className="max-w-2xl mx-auto bg-white p-6 rounded-lg shadow border">
-       <h2 className="text-xl font-bold mb-6">
-        {isEditMode ? "編輯服務內容" : "新增服務內容"}
-      </h2>
-      
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-        
-        {/* 標題 */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">標題 *</label>
-          <input
-            {...register("title")}
-            className="w-full border border-gray-300 p-2 rounded focus:ring-2 focus:ring-black focus:outline-none"
-            placeholder="輸入服務標題"
+    <div className="bg-white border rounded-lg p-6 shadow-sm max-w-2xl">
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          
+          <FormField
+            control={form.control}
+            name="title"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>服務標題</FormLabel>
+                <FormControl>
+                  <Input placeholder="請輸入服務標題..." {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
           />
-          {errors.title && <p className="text-red-500 text-sm mt-1">{errors.title.message}</p>}
-        </div>
 
-        {/* 內容 (使用 textarea) */}
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">內容 *</label>
-          <textarea
-            {...register("content")}
-            rows={6}
-            className="w-full border border-gray-300 p-2 rounded focus:ring-2 focus:ring-black focus:outline-none"
-            placeholder="輸入詳細服務內容..."
+          <FormField
+            control={form.control}
+            name="content"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>詳細內容</FormLabel>
+                <FormControl>
+                  <Textarea 
+                    placeholder="請輸入詳細服務內容..." 
+                    className="min-h-[200px]" 
+                    {...field} 
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
           />
-          {errors.content && <p className="text-red-500 text-sm mt-1">{errors.content.message}</p>}
-        </div>
 
-        <div className="pt-4 flex justify-end gap-3">
-          <button
-            type="button"
-            onClick={() => router.back()}
-            className="px-4 py-2 text-sm font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50"
-          >
-            取消
-          </button>
-          <button
-            type="submit"
-            disabled={createMutation.isPending || updateMutation.isPending || isSubmitting}
-            className="px-6 py-2 text-sm font-medium text-white bg-black rounded hover:bg-gray-800 disabled:opacity-50"
-          >
-            {createMutation.isPending || updateMutation.isPending 
-              ? "處理中..." 
-              : (isEditMode ? "更新" : "建立")}
-          </button>
-        </div>
-      </form>
+          <div className="flex justify-end pt-4">
+            <Button type="submit" disabled={saveMutation.isPending}>
+              {saveMutation.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  儲存中...
+                </>
+              ) : (
+                <>
+                  <Save className="mr-2 h-4 w-4" />
+                  儲存變更
+                </>
+              )}
+            </Button>
+          </div>
+          
+        </form>
+      </Form>
     </div>
   );
 }
