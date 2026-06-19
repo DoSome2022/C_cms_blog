@@ -6,9 +6,14 @@ import {
     Info, 
     Grid, 
     Newspaper,
-    ChevronRight 
-} from 'lucide-react';
+    ChevronRight,
+    Receipt,
+    Users,
+    ConciergeBell,
+    FileSpreadsheet,
+    ScrollText  
 
+} from 'lucide-react';
 export const metadata = {
     title: '後台管理系統 | 啟發裝飾工程',
 };
@@ -55,6 +60,41 @@ const dashboardCards = [
         path: "/admin/about",
         description: "編輯公司簡介資訊",
         icon: Info,
+        color: "bg-gray-100 text-gray-600",
+    },
+        {
+        title: "報價單 (Quotations)",
+        path: "/admin/quotations",
+        description: "報價單資訊",
+        icon: Receipt,
+        color: "bg-gray-100 text-gray-600",
+    },
+        {
+        title: "人工類型 (Labor Types)",
+        path: "/admin/labortypes",
+        description: "人工類型資訊",
+        icon: Users,
+        color: "bg-gray-100 text-gray-600",
+    },
+        {
+        title: "服務類型 (Service Types)",
+        path: "/admin/servicetypes",
+        description: "服務類型資訊",
+        icon: ConciergeBell,
+        color: "bg-gray-100 text-gray-600",
+    },
+            {
+        title: "發票管理 (invoices)",
+        path: "/admin/invoices",
+        description: "發票資訊",
+        icon: FileSpreadsheet,
+        color: "bg-gray-100 text-gray-600",
+    },
+        {
+        title: "收據管理 (receipts)",
+        path: "/admin/receipts",
+        description: "收據資訊",
+        icon: ScrollText,
         color: "bg-gray-100 text-gray-600",
     },
 ];

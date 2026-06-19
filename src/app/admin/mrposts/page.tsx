@@ -1,10 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
+
 
 import { useRouter } from "next/navigation";
 import { trpc } from "../../../../trpc/client";
+
+// ✅ 修正介面以匹配後端實際返回的數據結構
+interface PostItem {
+  id: string;
+  title: string;
+  titleImgUrl: string | null;
+  roomtype: string | null; // 修正大小寫
+  Budget?: number | null;  // 新增屬性
+  Size?: number | null;    // 新增屬性
+  updatedAt: string | Date;
+  // 移除後端不存在的屬性：location, isPublished, roomType
+}
+
 
 export default function MRPostsPage() {
   const router = useRouter();
@@ -41,7 +54,7 @@ export default function MRPostsPage() {
       <div className="flex justify-between items-center mb-8">
         <h1 className="text-2xl font-bold">MR Post 管理</h1>
         <Link
-          href="/admin/mrposts/create"
+          href="/admin/mrposts/new"
           className="bg-green-600 text-white px-4 py-2 rounded-md hover:bg-green-700 transition-colors inline-flex items-center"
         >
           <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -78,7 +91,7 @@ export default function MRPostsPage() {
                 </td>
               </tr>
             ) : (
-              posts?.map((post) => (
+              posts?.map((post: PostItem) => (
                 <tr key={post.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 whitespace-nowrap">
                     {post.titleImgUrl ? (
@@ -111,7 +124,7 @@ export default function MRPostsPage() {
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <div className="flex justify-end gap-2">
                       <Link
-                        href={`/admin/mrposts/${post.id}/edit`}
+                        href={`/admin/mrposts/${post.id}`}
                         className="text-indigo-600 hover:text-indigo-900 px-3 py-1 bg-indigo-50 rounded hover:bg-indigo-100 transition-colors"
                       >
                         編輯

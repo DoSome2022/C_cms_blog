@@ -1,3 +1,5 @@
+//src/components/Companyinfo.tsx
+
 "use client";
 
 import { trpc } from "../../trpc/client";

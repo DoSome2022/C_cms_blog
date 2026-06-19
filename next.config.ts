@@ -13,6 +13,13 @@ const nextConfig: NextConfig = {
         port: '',
         pathname: '/**',
       },
+      // 新增下面這組設定
+      {
+        protocol: 'https',
+        hostname: 'c-cms-blog.oss-cn-hongkong.aliyuncs.com',
+        port: '',
+        pathname: '/**',
+      },
     ],
   },
 };

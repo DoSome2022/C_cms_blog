@@ -1,3 +1,4 @@
+// src/app/admin/mrposts/new/page.tsx
 import MRPostForm from "../_components/mr_post_form";
 
 

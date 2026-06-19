@@ -46,7 +46,7 @@ export default function RoomTypesPage() {
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-gray-200">
-            {roomTypes?.map((type) => (
+            {roomTypes?.map((type: { id: string ; name: string }) => (
               <tr key={type.id} className="hover:bg-gray-50 transition-colors">
                 <td className="px-6 py-4 whitespace-nowrap">
                   <span className="text-sm font-medium text-gray-900">{type.name}</span>

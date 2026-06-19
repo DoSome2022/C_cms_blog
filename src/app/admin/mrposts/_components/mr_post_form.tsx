@@ -1,3 +1,5 @@
+//src/app/admin/mrposts/_components/mr_post_form.tsx
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -185,6 +187,10 @@ export default function MRPostForm({ postId }: MRPostFormProps) {
     };
 
     if (isEditMode && postId) {
+        if (!postData) {
+            alert("錯誤：找不到該文章，無法更新");
+            return;
+        }
       updatePost.mutate({ id: postId, ...payload });
     } else {
       createPost.mutate(payload);
@@ -212,6 +218,19 @@ export default function MRPostForm({ postId }: MRPostFormProps) {
   if (isEditMode && isLoadingPost) {
     return <div className="flex justify-center p-10"><Loader2 className="animate-spin h-8 w-8" /></div>;
   }
+
+// 在 return 之前加上
+if (isEditMode && !isLoadingPost && !postData) {
+    return (
+        <div className="flex flex-col items-center justify-center p-10 space-y-4">
+            <p className="text-red-500 text-lg">找不到該文章 (ID: {postId})</p>
+            <Button variant="outline" onClick={() => router.push("/admin/mrposts")}>
+                返回列表
+            </Button>
+        </div>
+    );
+}
+
 
   return (
     <div className="max-w-4xl mx-auto p-6 bg-white rounded-lg shadow-sm border">
@@ -253,7 +272,7 @@ export default function MRPostForm({ postId }: MRPostFormProps) {
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {roomTypes?.map((type) => (
+                      {roomTypes?.map((type: { id: string | number; name: string }) => (
                         <SelectItem key={type.id} value={type.name}>
                           {type.name}
                         </SelectItem>

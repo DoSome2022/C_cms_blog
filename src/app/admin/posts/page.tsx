@@ -6,8 +6,9 @@ import { PostListClient } from "./_components/post-list-client";
 import Link from "next/link";
 
 export default async function AdminPostsPage() {
-  // Server Side Prefetch
-  void api.post.getAll.prefetch();
+  
+  // 🛑 修正：這裡必須加上 await！
+  await api.post.getAll.prefetch();
 
   return (
     <HydrateClient>
@@ -22,7 +23,6 @@ export default async function AdminPostsPage() {
           </Link>
         </div>
         
-        {/* Client Component 負責顯示列表與刪除操作 */}
         <PostListClient />
       </div>
     </HydrateClient>

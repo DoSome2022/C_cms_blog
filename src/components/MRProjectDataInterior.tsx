@@ -56,7 +56,7 @@ const MRpost = (rawData as any)?.json ?? rawData ?? [];
     <section className="w-full pt-5 text-left p-10">
       {MRpost.map((project) => (
         <Link 
-          href={`/project/${project.id}`} 
+          href={`/maintenance/${project.id}`} 
           key={project.id}
           className="block"
         >

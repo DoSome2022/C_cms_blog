@@ -22,6 +22,8 @@ model User {
   sessions      Session[]
   posts         Post[]
   MRPost        MRPost[]
+  AboutPost     AboutPost[]
+  ServiceContent  ServiceContent[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -70,6 +72,8 @@ model Post {
   titleImgUrl    String?
   imgUrls    String[]
   YoutubeUrl String[]
+  projects   Project[] // 一個案例可以衍生出多個專案 (例如：同一個設計風格用於不同房子)
+  quotations           Quotation[]
   authorId  String?
   author    User?     @relation(fields: [authorId], references: [id], onDelete: Cascade)
   createdAt   DateTime @default(now())
@@ -89,6 +93,8 @@ model MRPost {
   titleImgUrl    String?
   imgUrls    String[]
   YoutubeUrl String[]
+  projects   Project[]
+  quotations           Quotation[]
   authorId  String?
   author    User?     @relation(fields: [authorId], references: [id], onDelete: Cascade)
   createdAt   DateTime @default(now())
@@ -108,20 +114,36 @@ model RoomType {
 model Banner {
   id        String   @id @default(cuid())
   title     String?
+  descr     String?               // ← 新增：描述
   imgUrl    String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 // 服務內容
+// model ServiceContent {
+//   id        String   @id @default(cuid())
+//   title     String?
+//   content   String?
+//   createdAt   DateTime @default(now())
+//   updatedAt   DateTime @updatedAt
+
+// }
+// 服務內容（Blog-like 多筆文章管理）
 model ServiceContent {
   id        String   @id @default(cuid())
-  title     String?
+  title     String
   content   String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
+  imgUrls   String[]
+  published Boolean  @default(false)
+  sortOrder Int      @default(0)
+  slug      String?  @unique
+  authorId  String?
+  author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
+
 
 // 關於我們
 model AboutUs {
@@ -134,4 +156,268 @@ model AboutUs {
   imgUrl    String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+
+// === 關於我們的文章（Blog-like）===
+model AboutPost {
+  id        String   @id @default(cuid())
+  title     String
+  content   String?
+  imgUrls   String[]               // ← 改這裡：從 imgUrl → imgUrls
+  published Boolean  @default(false)
+  sortOrder Int      @default(0)
+  slug      String?  @unique
+  authorId  String?
+  author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+
+
+model Project {
+  id          String       @id @default(cuid())
+  name        String       // 項目名稱，例如: "某某豪宅裝修工程"
+  description String?      // 項目描述
+  status      ProjectStatus @default(PROSPECT) // 專案狀態：潛在、進行中、已完成、已取消
+  
+  // --- 核心擴充 ---
+  type        ProjectType  @default(CONSTRUCTION) // 標記這是「草圖服務」還是「工程」
+  
+  // --- 潛在客戶聯絡資訊 (用於 SKETCH_SERVICE 或 PROSPECT 階段) ---
+  // 當類型是 SKETCH_SERVICE 時，這些欄位非常重要
+  contactName  String?      
+  contactEmail String?      
+  contactPhone String?      
+  requirement  String?      // 客戶的需求描述 (例如：想要什麼風格的草圖)
+  // ------------------
+
+  // 關聯到原始案例 (從 Post 或 MRPost 轉化而來)
+  sourcePostId  String?
+  sourcePost    Post?      @relation(fields: [sourcePostId], references: [id])
+  
+  sourceMRPostId String?
+  sourceMRPost   MRPost?   @relation(fields: [sourceMRPostId], references: [id])
+
+  // 關聯到報價單 (一個專案可以有多份報價單，例如：初版、修訂版、最終版)
+  quotations     Quotation[]
+
+  // 關聯到客戶 (如果之後你有 Customer 模型)
+  // clientId       String
+  // client         User       @relation(fields: [clientId], references: [id])
+
+  startDate    DateTime?
+  endDate      DateTime?
+  
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+
+
+// --- 新增：報價單核心模組 ---
+
+model Quotation {
+  id           String             @id @default(cuid())
+  quotationNo  String             @unique // 報價單編號，例如: QT-20231027-001
+
+  projectId   String?
+  project     Project? @relation(fields: [projectId], references: [id])
+  
+  // 關聯到原本的案例 (Post 或 MRPost)
+  // 這裡使用可選，因為有些報價單可能不屬於任何案例
+  postId       String?
+  post         Post?              @relation(fields: [postId], references: [id])
+  
+  mrPostId     String?
+  mrPost       MRPost?            @relation(fields: [mrPostId], references: [id])
+
+  // 報價單總額 (這也是可修改的，覆蓋掉所有分項總和)
+  totalAmount  Float              @default(0.0)
+  
+  lineItems    QuotationLineItem[]
+  invoices     Invoice[]  
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+}
+
+model QuotationLineItem {
+  id               String         @id @default(cuid())
+  quotationId      String
+  quotation        Quotation      @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  // 服務名稱 (手動輸入或從模板帶入)
+  serviceName      String
+
+  // --- 關鍵：快照機制 ---
+  // 雖然連結了模板，但我們必須把「當時」的價格存下來，防止模板變動影響舊單
+  serviceTypeId   String?
+  serviceType     ServiceType?   @relation(fields: [serviceTypeId], references: [id])
+  serviceCostSnapshot Float      // 當時該服務類型的總成本 (所有小任務之和)
+
+    serviceSellingPriceSnapshot Float?   // 當時的 sellingPrice
+  serviceQuantitySnapshot      Int?    // 當時的 quantity
+
+  laborTypeId     String?
+  laborType       LaborType?     @relation(fields: [laborTypeId], references: [id])
+  laborCostSnapshot   Float      // 當時該人工類型的成本
+
+  laborSellingPriceSnapshot Float?    // 當時的 sellingPrice
+  laborQuantitySnapshot      Int?    // 當時的 quantity
+
+  // 這一行最終的「可修改」金額
+  // 計算公式預設為: serviceCostSnapshot + laborCostSnapshot，但允許用戶覆蓋
+  finalItemPrice   Float          
+
+  createdAt        DateTime       @default(now())
+}
+
+// --- 新增：服務類型模板 (Master Data) ---
+
+model ServiceType {
+  id             String           @id @default(cuid())
+  name           String           // 例如: "生炒骨製作"
+  subTasks       SubTask[]        // 包含：買食材、處理食材...
+  
+  // 這是該服務類型的總成本 (所有 SubTask 的 sum)
+  baseTotalCost  Float            @default(0.0)  // ✅ 成本價（保留，SubTask 加總）
+  sellingPrice   Float            @default(0.0)  // ← 新增：銷售價
+  quantity       Int              @default(1)    // ← 新增：數量
+  
+  lineItems      QuotationLineItem[] // 關聯到報價單明細
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+}
+
+model SubTask {
+  id             String       @id @default(cuid())
+  serviceTypeId  String
+  serviceType    ServiceType  @relation(fields: [serviceTypeId], references: [id], onDelete: Cascade)
+  
+  name           String       // 例如: "買食材"
+  cost           Float        @default(0.0)   // ✅ 保留：成本價（單價）
+  quantity       Int          @default(1)     // ← 新增：數量
+  sellingPrice   Float        @default(0.0)   // ← 新增：銷售價（數量 × 成本，或手動覆蓋）
+  
+  createdAt      DateTime     @default(now())
+}
+
+// --- 新增：人工類型模板 (Master Data) ---
+
+model LaborType {
+  id             String           @id @default(cuid())
+  name           String
+  cost           Float            @default(0.0)  // ✅ 成本價（保留）
+  sellingPrice   Float            @default(0.0)  // ← 新增：銷售價
+  quantity       Int              @default(1)    // ← 新增：數量
+  lineItems      QuotationLineItem[]
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+}
+
+// === 發票 (Invoice) ===
+model Invoice {
+  id             String   @id @default(cuid())
+  invoiceNo      String   @unique        // INV-20260525-001
+  quotationId    String?                  // 關聯來源報價單
+  quotation      Quotation? @relation(fields: [quotationId], references: [id])
+
+  // 從報價單 snapshot 過來的欄位
+  totalAmount    Float     @default(0.0)
+  
+  // 可編輯的發票抬頭資訊
+  billTo         String?                  // 客戶名稱
+  billToAddress  String?                  // 客戶地址
+  billToPhone    String?                  // 客戶電話
+  
+  // 自訂欄位
+  notes          String?                  // 備註
+  discount       Float     @default(0.0)  // 折扣金額
+  
+  status         InvoiceStatus @default(DRAFT)  // 發票狀態
+
+  lineItems      InvoiceLineItem[]
+  
+  // 關聯到收據（一張發票可以有多筆收款）
+  receipts       Receipt[]
+
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+}
+
+model InvoiceLineItem {
+  id               String   @id @default(cuid())
+  invoiceId        String
+  invoice          Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  // ★ 完全複製自報價單的快照，可任意修改
+  serviceName      String
+  serviceCost      Float    @default(0.0)
+  serviceSellingPrice Float @default(0.0)
+  laborCost        Float    @default(0.0)
+  laborSellingPrice Float   @default(0.0)
+  finalPrice       Float    @default(0.0)  // 可修改的售價
+
+  createdAt        DateTime @default(now())
+}
+
+// === 收據 (Receipt) ===
+model Receipt {
+  id             String   @id @default(cuid())
+  receiptNo      String   @unique        // REC-20260525-001
+  invoiceId      String?                  // 關聯來源發票
+  invoice        Invoice? @relation(fields: [invoiceId], references: [id])
+
+  // 收款資訊
+  amount         Float    @default(0.0)  // 收款金額
+  paymentMethod  String?                  // 現金/轉帳/信用卡
+  paidAt         DateTime?                // 收款日期
+  
+  // 可編輯的收據內容
+  notes          String?                  // 備註
+
+  // 從發票快照過來的明細（可修改）
+  lineItems      ReceiptLineItem[]
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model ReceiptLineItem {
+  id               String   @id @default(cuid())
+  receiptId        String
+  receipt          Receipt  @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+
+  // 同 InvoiceLineItem，完全複製快照
+  serviceName      String
+  amount           Float    @default(0.0)  // 該項目的收款金額
+
+  createdAt        DateTime @default(now())
+}
+
+// === Enum ===
+enum InvoiceStatus {
+  DRAFT       // 草稿
+  ISSUED      // 已開立
+  PAID        // 已收款
+  CANCELLED   // 已作廢
+}
+
+
+
+
+// 1. 新增專案類型：區分這是「單純服務」還是「正式工程」
+enum ProjectType {
+  SKETCH_SERVICE   // 僅草圖/設計諮詢服務 (你的新需求)
+  CONSTRUCTION     // 正式裝修/工程服務 (原本的業務)
+}
+
+// 2. 擴充狀態：加入諮詢階段的狀態
+enum ProjectStatus {
+  CONSULTING       // 諮詢中 (僅限 SKETCH_SERVICE，例如：正在討論草圖需求)
+  PROSPECT         // 潛在客戶 (看中案例，但尚未啟動任何服務)
+  IN_PROGRESS      // 服務/工程進行中
+  COMPLETED        // 已完工/服務結束
+  CANCELLED        // 已取消
 }

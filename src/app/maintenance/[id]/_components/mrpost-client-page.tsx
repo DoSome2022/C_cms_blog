@@ -1,26 +1,53 @@
-"use client";
+// src/app/maintenance/[id]/_components/mrpost-client-page.tsx
 
+"use client";
 
 import Image from "next/image";
 import Link from "next/link";
 import { trpc } from "../../../../../trpc/client";
 
-interface MRPostClientPageProps {
+// 定義 Post type（根據你的 tRPC router 回傳型別）
+interface PostData {
   id: string;
+  createdAt: Date;
+  updatedAt: Date;
+  Caseid: string | null;
+  title: string;
+  content: string | null;              // ✅ 不要 ?
+  roomtype: string | null;             // ✅ 不要 ?
+  Size: number | null;                 // ✅ 不要 ?
+  Budget: number | null;               // ✅ 不要 ?
+  Construction_period: number | null;  // ✅ 不要 ?
+  titleImgUrl: string | null;          // ✅ 不要 ?
+  imgUrls: string[];
+  YoutubeUrl: string[];
+  authorId: string | null;
 }
 
-export function MRPostClientPage({ id }: MRPostClientPageProps) {
-  // 1. 使用 useSuspenseQuery 取得資料
-  // 由於 Server Component 已經 prefetch 過，這裡會直接從 Dehydrated State 拿到資料
-  const [post] = trpc.MRpost.getById.useSuspenseQuery({ id });
 
-  // 如果資料真的不存在 (例如無效 ID)，處理空狀態
+
+interface MRPostClientPageProps {
+  id: string;
+  initialPost: PostData;  // ✅ Server 傳來的完整資料
+}
+
+export function MRPostClientPage({ id, initialPost }: MRPostClientPageProps) {
+  // ✅ 用 useQuery（不是 useSuspenseQuery） + initialData
+  const { data: post } = trpc.MRpost.getById.useQuery(
+    { id },
+    { initialData: initialPost }  // ✅ Server 資料當初始值，保證 Server=Client
+  );
+
+  console.log(" Data : ", post, "-- End --");
+
+  // 理論上 post 一定有資料（因為 Server 端已經檢查過）
+  // 但為了 TypeScript 安全，還是做個檢查
   if (!post) {
     return (
-      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4">
+      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-4 ">
         <h2 className="text-2xl font-bold">找不到文章</h2>
         <p className="text-gray-500">這篇文章可能已被刪除或不存在。</p>
-        <Link href="/mrpost" className="text-blue-600 hover:underline">
+        <Link href="/maintenance" className="text-blue-600 hover:underline">
           返回列表
         </Link>
       </div>
@@ -28,12 +55,13 @@ export function MRPostClientPage({ id }: MRPostClientPageProps) {
   }
 
   return (
-    <main className="container mx-auto max-w-4xl px-4 py-8">
-      {/* 麵包屑導航 (Optional) */}
+    <main className="container mx-auto max-w-4xl px-4 py-8 pt-60">
+
+      {/* 麵包屑導航 */}
       <nav className="mb-6 text-sm text-gray-500">
         <Link href="/" className="hover:text-black">首頁</Link>
         <span className="mx-2">/</span>
-        <Link href="/mrpost" className="hover:text-black">MR Posts</Link>
+        <Link href="/maintenance" className="hover:text-black">維修保養</Link>
         <span className="mx-2">/</span>
         <span className="text-black">{post.title}</span>
       </nav>
@@ -69,7 +97,7 @@ export function MRPostClientPage({ id }: MRPostClientPageProps) {
           </div>
         </header>
 
-        {/* 主要圖片 (如果有) */}
+        {/* 主要圖片 */}
         {post.titleImgUrl && (
           <div className="relative mb-8 aspect-video w-full overflow-hidden rounded-lg bg-gray-100">
             <Image
@@ -88,7 +116,7 @@ export function MRPostClientPage({ id }: MRPostClientPageProps) {
           <p className="whitespace-pre-line leading-relaxed">{post.content}</p>
         </div>
 
-        {/* 圖片庫 (Grid Layout) */}
+        {/* 圖片庫 */}
         {post.imgUrls && post.imgUrls.length > 0 && (
           <div className="mt-12">
             <h3 className="mb-4 text-xl font-semibold">圖片集</h3>

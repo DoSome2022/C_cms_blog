@@ -1,3 +1,5 @@
+// src/app/admin/about/_components/about-form.tsx
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -44,7 +46,7 @@ export default function AboutUsForm() {
   const { data: aboutUsData, isLoading: isQueryLoading } = trpc.aboutUs.get.useQuery();
 
   // 2. 獲取上傳連結 Mutation
-  const getUploadUrlMutation = trpc.aboutUs.getUploadUrl.useMutation();
+  const getUploadUrlMutation = trpc.aboutPost.getUploadUrl.useMutation();
 
   // 3. 儲存資料 Mutation (Save)
   const saveMutation = trpc.aboutUs.save.useMutation({

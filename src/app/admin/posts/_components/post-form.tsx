@@ -253,7 +253,7 @@ export default function PostForm({ postId }: PostFormProps) {
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      {roomTypes?.map((type) => (
+                      {roomTypes?.map((type: { id: string | number; name: string }) => (
                         <SelectItem key={type.id} value={type.name}>
                           {type.name}
                         </SelectItem>
